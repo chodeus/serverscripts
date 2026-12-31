@@ -1,0 +1,64 @@
+# shellcheck shell=bash
+# Adds a Collapse All / Expand All button to slskd's Uploads and Downloads pages
+# Requires: the hotio/slskd image, with this file mapped to /etc/s6-overlay/init-hook-app
+# Keep the "#" at the line ends: without it, Windows line endings stop the container
+web="${APP_DIR:-/app}/wwwroot" #
+grep -q 'collapse-all.js' "${web}/index.html" || sed -i 's#<head>#<head><script defer src="./static/collapse-all.js"></script>#' "${web}/index.html" #
+# Must stay last: the container stops if the final command fails
+cat > "${web}/static/collapse-all.js" <<'//JS' || true #
+(() => {
+  const KEY = 'transfers-collapsed';
+  const seen = new WeakSet();
+  let collapsed = localStorage.getItem(KEY) === 'true';
+  const cards = () => document.querySelectorAll('.transfer-card');
+  const fold = (card) =>
+    card.querySelector(`.header > i.chevron.${collapsed ? 'down' : 'right'}`)?.click();
+
+  const label = (button) => {
+    button.title = collapsed ? 'Expand All' : 'Collapse All';
+    button.innerHTML = `<i class="${collapsed ? 'expand' : 'compress'} icon"></i><span> ${button.title}</span>`;
+  };
+
+  const addButton = (bar) => {
+    const button = document.createElement('button');
+    button.id = 'collapse-all';
+    button.className = 'ui button';
+    label(button);
+    button.addEventListener('click', () => {
+      collapsed = !collapsed;
+      localStorage.setItem(KEY, String(collapsed));
+      cards().forEach(fold);
+      label(button);
+    });
+    bar.prepend(button);
+  };
+
+  const sync = () => {
+    const bar = document.querySelector('.transfers-header-buttons');
+    if (bar && !bar.querySelector('#collapse-all')) addButton(bar);
+
+    // a scripted click closes any open menu or popup, so wait until it is closed
+    if (document.querySelector('.popup.visible, .dropdown.visible')) return;
+
+    cards().forEach((card) => {
+      if (seen.has(card)) return;
+      seen.add(card);
+      if (collapsed) fold(card);
+    });
+  };
+
+  // on narrow screens the button takes the place of the page's arrow icon
+  const style = document.createElement('style');
+  style.textContent = `@media (max-width: 1100px) {
+    .transfers-segment-icon, #collapse-all span { display: none }
+    #collapse-all { padding: .786em }
+    #collapse-all .icon { margin: 0 !important }
+  }`;
+  document.head.append(style);
+  new MutationObserver(sync).observe(document.body, {
+    attributeFilter: ['class'],
+    childList: true,
+    subtree: true,
+  });
+})();
+//JS

@@ -10,6 +10,7 @@
 | `qbt-mover/mover-tuning-end.sh` | Resumes torrents, then runs the duplicate finder | `/mnt/user/appdata/qbt-mover/` | ca.mover.tuning after-script |
 | `qbt-mover/fclones.sh` | The duplicate finder: replaces duplicate copies with hardlinks | `/mnt/user/appdata/qbt-mover/` | Run by `mover-tuning-end.sh` |
 | `qbt-mover/mover-tuning.cfg.example` | Config all three mover scripts source | `/mnt/user/appdata/qbt-mover/mover-tuning.cfg` | — |
+| `slskd/init-hook-app` | Adds a Collapse All / Expand All button to slskd's Uploads and Downloads pages | `/mnt/user/appdata/slskd-hook/` | At slskd container start |
 
 ## qbt-mover
 
@@ -39,3 +40,18 @@ Local changes:
 - `fclones.sh` separates folder names with a comma and a space.
 
 Version numbers left unchanged from upstream script at point in time.
+
+## slskd
+
+Works only with the hotio image. Copy the file to the server first: if it is
+missing, Docker creates a folder in its place and there is no button. Then map it
+into the container and recreate the container:
+
+```yaml
+volumes:
+  - /mnt/user/appdata/slskd-hook/init-hook-app:/etc/s6-overlay/init-hook-app:ro
+```
+
+On Unraid, add it to the slskd template as a read-only Path. Keep the file
+outside slskd's own config folder: it runs as root in the container. To remove
+the button, delete the Path and recreate the container.
